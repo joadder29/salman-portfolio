@@ -12,13 +12,24 @@ import { NotFoundError } from './helpers/errors';
 
 export const app = express();
 
+// Trust Vercel / reverse proxy headers (required for express-rate-limit)
+app.set('trust proxy', 1);
+
 // Security HTTP headers
 app.use(helmet());
 
-// Enable CORS
+// Enable CORS (supports comma-separated origins in CORS_ORIGIN)
+const allowedOrigins = Array.from(
+  new Set([
+    ...env.CORS_ORIGIN.split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean),
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+  ])
+);
+
 app.use(
   cors({
-    origin: [env.CORS_ORIGIN, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+    origin: allowedOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
@@ -69,6 +80,11 @@ const authLimiter = rateLimit({
   },
 });
 app.use('/api/auth/login', authLimiter);
+
+// Root endpoint
+app.get('/', (_req: Request, res: Response) => {
+  res.status(200).json({ status: 'ok', message: 'Portfolio Backend API' });
+});
 
 // Health check endpoint
 app.get('/health', (_req: Request, res: Response) => {
